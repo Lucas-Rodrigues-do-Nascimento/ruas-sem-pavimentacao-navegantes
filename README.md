@@ -4,7 +4,9 @@ Mapa interativo do município com os trechos de ruas sem pavimentação, gerado 
 
 ## Abrir o mapa
 
-Dê dois cliques em `mapa/index.html`. Precisa de internet só para a biblioteca de mapas e as fontes; os dados ficam na pasta `mapa/dados/`.
+On-line: **https://ruas-sem-pavimentacao-navegantes.vercel.app** (publicado pela Vercel a cada envio para o GitHub, branch `main`).
+
+No computador: dê dois cliques em `mapa/index.html`. Precisa de internet só para a biblioteca de mapas e as fontes; os dados ficam na pasta `mapa/dados/`.
 
 Links diretos (no fim do endereço):
 
