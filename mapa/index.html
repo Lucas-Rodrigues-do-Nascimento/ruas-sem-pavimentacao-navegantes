@@ -204,28 +204,39 @@ function drawBase(){
  return g;
 }
 base=drawBase().addTo(map);
-// satélite: mosaico sem nuvens (Sentinel-2, 2025) com o mapa afastado; foto de alta resolução da Esri ao aproximar
-const sat=L.layerGroup([
- L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/{z}/{y}/{x}.jpg',{maxZoom:15,maxNativeZoom:14,zIndex:1,attribution:'Sentinel-2 cloudless 2025 © <a href="https://s2maps.eu">EOX</a> (CC BY-NC-SA 4.0)'}),
- L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{minZoom:15,maxZoom:20,maxNativeZoom:19,zIndex:2,attribution:'Imagem © Esri, Vantor'})
-]);
+// satélite: fotos de alta resolução da Esri (arquivo Wayback). Padrão: set/2025, que cobre o município sem nuvens.
+const FOTOS=[
+ {id:10842,meta:'2026_r05',nome:'Set/2025 · sem nuvens'},
+ {id:12718,meta:'2026_r12',nome:'Jan/2026 · mais recente (nuvens em alguns pontos)'},
+ {id:26334,meta:'2026_r07',nome:'Abr/2024'},
+ {id:13192,meta:'2025_r12',nome:'Abr/2020'}];
+let foto=FOTOS[0];
+try{foto=FOTOS.find(f=>f.id==localStorage.getItem('foto'))||foto}catch{}
+const urlFoto=f=>`https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/${f.id}/{z}/{y}/{x}`;
+const sat=L.tileLayer(urlFoto(foto),{maxZoom:20,maxNativeZoom:19,attribution:'Imagem © Esri, Vantor (World Imagery Wayback)'});
 let isSat=false;
-// data da foto no centro do mapa (serviço de metadados da Esri)
+// seletor da data + data da foto no centro do mapa (serviço de metadados da Esri)
 const dataFoto=L.control({position:'bottomright'});
-dataFoto.onAdd=()=>{const d=L.DomUtil.create('div','legend');d.id='dfoto';d.style.lineHeight='1.4';return d};
+dataFoto.onAdd=()=>{
+ const d=L.DomUtil.create('div','legend');d.style.lineHeight='1.4';
+ d.innerHTML=`<label for="selfoto" style="display:block;font-weight:600">Foto de satélite</label>
+  <select id="selfoto" style="min-height:36px;font-size:14px;margin:4px 0;max-width:230px">${FOTOS.map(f=>`<option value="${f.id}" ${f.id===foto.id?'selected':''}>${esc(f.nome)}</option>`).join('')}</select>
+  <div id="dfoto" style="color:var(--mute)"></div>`;
+ L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
+ d.querySelector('select').onchange=e=>{foto=FOTOS.find(f=>f.id==e.target.value);sat.setUrl(urlFoto(foto));try{localStorage.setItem('foto',foto.id)}catch{};atualizarDataFoto()};
+ return d};
 let dfTimer;
 function atualizarDataFoto(){
  const el=document.getElementById('dfoto');if(!el)return;
- if(map.getZoom()<15){el.textContent='Mosaico sem nuvens · 2025 · aproxime para ver a foto de alta resolução';return}
  clearTimeout(dfTimer);dfTimer=setTimeout(async()=>{
   const c=map.getCenter(),b=map.getBounds(),sz=map.getSize();
-  const u='https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/identify?f=json&returnGeometry=false&tolerance=1&layers=all&sr=4326&geometryType=esriGeometryPoint'
+  const u=`https://metadata.maptiles.arcgis.com/arcgis/rest/services/World_Imagery_Metadata_${foto.meta}/MapServer/identify?f=json&returnGeometry=false&tolerance=1&layers=all&sr=4326&geometryType=esriGeometryPoint`
    +`&geometry=${c.lng},${c.lat}&mapExtent=${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}&imageDisplay=${sz.x},${sz.y},96`;
   try{
    const r=await(await fetch(u)).json();
-   const m=(r.results||[]).map(x=>x.attributes).find(a=>/^\d{8}$/.test(a.SRC_DATE||''));
-   el.textContent=m?`Foto de ${m.SRC_DATE.slice(6)}/${m.SRC_DATE.slice(4,6)}/${m.SRC_DATE.slice(0,4)} · resolução ${Math.round(parseFloat(m.SRC_RES)*100)} cm`:'Data da foto indisponível';
-  }catch{el.textContent='Data da foto indisponível'}
+   const m=(r.results||[]).map(x=>x.attributes).find(a=>/^\d{8}$/.test(String(a.SRC_DATE||'')));
+   el.textContent=m?`Tirada em ${String(m.SRC_DATE).slice(6)}/${String(m.SRC_DATE).slice(4,6)}/${String(m.SRC_DATE).slice(0,4)} · ${Math.round(parseFloat(m.SRC_RES)*100)} cm`:'';
+  }catch{el.textContent=''}
  },400);
 }
 map.on('moveend',()=>{if(isSat)atualizarDataFoto()});
