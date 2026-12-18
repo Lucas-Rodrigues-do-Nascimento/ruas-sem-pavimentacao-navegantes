@@ -111,7 +111,7 @@ button:hover{border-color:var(--mute)}
  </div>
  <div class="kpis">
   <div class="kpi"><span class="num" id="kn">–</span><small>trechos</small></div>
-  <div class="kpi"><span class="num acc" id="km">–</span><small>sem asfalto</small></div>
+  <div class="kpi"><span class="num acc" id="km">–</span><small>sem pavimentação</small></div>
   <div class="kpi" id="kbw"><span class="num" id="kb">–</span><small>bairros levantados</small></div>
  </div>
 </header>
@@ -363,7 +363,7 @@ function renderResumo(){
  if(cur!=='navegantes'){$('#resumo').style.display='none';return}
  $('#resumo').style.display='';
  const ks=[...BK].sort((a,b)=>soma(porB[b])-soma(porB[a])||BB[a].nome.localeCompare(BB[b].nome,'pt'));
- $('#resumo').innerHTML='<h2>Extensão sem asfalto por bairro</h2>'+ks.map(k=>{const s=soma(porB[k]),n=porB[k].length;
+ $('#resumo').innerHTML='<h2>Extensão sem pavimentação por bairro</h2>'+ks.map(k=>{const s=soma(porB[k]),n=porB[k].length;
   return `<div class="rb ${n?'':'vazio'}" data-b="${k}" tabindex="0" role="link"><span>${esc(BB[k].nome)}</span><span class="t">${n?`<i style="width:${(s/maxB*100).toFixed(1)}%"></i>`:''}</span><b>${n?fmt(s)+' m':'sem planilha'}</b></div>`}).join('');
 }
 $('#resumo').addEventListener('click',e=>{const r=e.target.closest('[data-b]');if(r)location.hash=r.dataset.b});
