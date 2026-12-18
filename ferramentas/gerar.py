@@ -278,6 +278,11 @@ def processar():
                 if (linha is None or linha.length < 1) and A[0] == 'pt' and B[0] == 'pt':
                     linha = LineString([P(A[1], A[2]), P(B[1], B[2])]); tracado = 'estimado'
                     nota = 'A rua está incompleta no OpenStreetMap: traçado em linha reta entre as coordenadas da planilha.'
+                elif A[0] == 'pt' and B[0] == 'pt' and r['ext']:
+                    reta = LineString([P(A[1], A[2]), P(B[1], B[2])])
+                    if linha.length > max(1.5 * r['ext'], r['ext'] + 30) and abs(reta.length - r['ext']) < abs(linha.length - r['ext']):
+                        linha = reta; tracado = 'estimado'   # o caminho pelo mapa dá a volta: a linha reta bate com a extensão
+                        nota = 'O caminho pelo OpenStreetMap não corresponde à extensão da planilha: traçado em linha reta entre as coordenadas.'
             elif A[0] == 'pt' and B[0] == 'pt':
                 linha = LineString([P(A[1], A[2]), P(B[1], B[2])]); tracado = 'estimado'
                 nota = 'Via não está no OpenStreetMap: traçado em linha reta entre as coordenadas da planilha.'
@@ -294,6 +299,11 @@ def processar():
             if linha is not None and tracado == 'osm' and r['ext'] and abs(ext_mapa - r['ext']) > max(12, 0.25 * r['ext']):
                 nota = f'No mapa o trecho mede cerca de {ext_mapa} m; a planilha indica {r["ext"]} m.'
             if linha is None: tracado = 'sem_local'
+            obs = re.search(r'\(([^)]+)\)', r['via'])   # observação entre parênteses, ex.: "(rua não aberta)"
+            if obs:
+                o = obs.group(1).strip(); o = o[0].upper() + o[1:] + '.'
+                nota = o + (' ' + nota if nota else '')
+                oficial = oficial or re.sub(r'\s*\([^)]*\)', '', r['via']).strip()
             t = {'id': r['id'], 'via': r['via'], 'nome': nome_exibicao(r['via'], oficial),
                  'de': texto_ref(A, nomes.get('a')), 'ate': texto_ref(B, nomes.get('b')),
                  'ext': r['ext'], 'ext_mapa': ext_mapa, 'tracado': tracado,
