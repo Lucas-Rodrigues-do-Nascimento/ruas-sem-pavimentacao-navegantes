@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ruas sem pavimentação · Navegantes</title>
+<meta name="claude:search" content="Mapa interativo do município com os trechos de ruas sem pavimentação por bairro, lista pesquisável com extensão de cada trecho e links para Google Maps e Street View. Mapa vetorial claro com limites de bairros, vias e água, trechos destacados em cor de terra e painel lateral com resumo por bairro.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#121417);--ink:light-dark(#15191d,#e9ecef);--mute:light-dark(#5c6670,#9aa4ad);
+ --line:light-dark(#e4e7ea,#262b31);--panel:light-dark(#f4f5f6,#1a1d21);
+ --land:light-dark(#f1efe9,#1b1e22);--out:light-dark(#e2e0da,#141619);--water:light-dark(#b9d7ea,#173246);
+ --road:light-dark(#ffffff,#3a4048);--roadedge:light-dark(#d6d2c8,#2a2f35);--major:light-dark(#fbe3a6,#5b5035);
+ --dirt:#c4541b;--dirt2:light-dark(#fbe4d6,#3a2418);--warn:light-dark(#9a5800,#e0a040);--poi:#1f6f78}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+h1,h2,.num{font-family:Archivo,Inter,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:end;padding:14px max(2vw,16px) 10px}
+h1{font-size:clamp(22px,2.6vw,34px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.01em}
+.sub{color:var(--mute);font-size:13px;margin-top:4px}
+.kpis{display:flex;gap:24px;margin-left:auto;align-items:end}
+.kpi .num{font-size:30px;font-weight:800;line-height:1}
+.kpi .num.acc{color:var(--dirt)}
+.kpi small{display:block;color:var(--mute);font-size:13px}
+nav{display:flex;gap:6px;overflow-x:auto;padding:0 max(2vw,16px) 10px;border-bottom:1px solid var(--line);scrollbar-width:thin}
+nav a{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600;font-size:14px}
+nav a.vazio{color:var(--mute);font-weight:500}
+nav a span{font-size:12px;color:var(--dirt);font-weight:700}
+nav a[aria-current]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+nav a[aria-current] span{color:inherit}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,li:focus-visible{outline:3px solid var(--dirt);outline-offset:2px}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 420px;min-height:0}
+#map{background:var(--out);min-height:0}
+aside{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--bg)}
+.tools{display:flex;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+input,select,button{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px}
+#q{flex:1 1 160px}
+button{cursor:pointer;font-weight:600;font-size:14px}
+button:hover{border-color:var(--mute)}
+.scrollbox{overflow:auto;flex:1}
+#resumo{padding:14px 16px 6px;border-bottom:1px solid var(--line)}
+#resumo h2{font-size:15px;margin:0 0 8px}
+.rb{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;align-items:center;min-height:32px;cursor:pointer;border-radius:6px;font-size:14px}
+.rb:hover{background:var(--panel)}
+.rb .t{height:10px;background:var(--panel);border-radius:5px;overflow:hidden}
+.rb .t i{display:block;height:100%;background:var(--dirt);border-radius:5px}
+.rb b{font:700 14px Archivo,sans-serif;white-space:nowrap;text-align:right}
+.rb.vazio{color:var(--mute)}.rb.vazio b{font:500 13px Inter,sans-serif;color:var(--mute)}
+#list{list-style:none;margin:0;padding:4px 0}
+#list li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 12px;padding:12px 16px;border-bottom:1px solid var(--line);cursor:pointer}
+#list li:hover{background:var(--panel)}
+#list li.on{background:var(--dirt2)}
+#list li.msg{display:block;color:var(--mute);cursor:default;line-height:1.5}
+#list li.grp{display:block;cursor:default;padding:14px 16px 6px;font:800 13px Archivo,sans-serif;color:var(--mute);border-bottom:0}
+.badge{width:30px;height:30px;border-radius:50%;background:var(--dirt);color:#fff;display:grid;place-items:center;font:700 13px Archivo,sans-serif}
+.badge.g{background:var(--mute)}
+.nm{font-weight:600;line-height:1.3}
+.nm small{display:block;font-weight:500;color:var(--mute);font-size:12.5px;margin-top:1px}
+.lim{grid-column:2/4;color:var(--mute);font-size:13px}
+.ext{font:800 17px Archivo,sans-serif;text-align:right;white-space:nowrap}
+.bar{grid-column:2/4;height:5px;background:var(--panel);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--dirt);border-radius:3px}
+.acts{grid-column:2/4;display:flex;gap:14px;flex-wrap:wrap;font-size:13px}
+.acts a{color:var(--ink);font-weight:600;text-underline-offset:3px}
+.note{grid-column:2/4;font-size:12.5px;color:var(--warn);line-height:1.35}
+.foot{padding:10px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--mute)}
+.foot a{color:inherit}
+.leaflet-container{font:13px Inter,sans-serif;background:var(--out)}
+.pin{width:24px;height:24px;border-radius:50%;background:var(--dirt);color:#fff;border:2px solid #fff;display:grid;place-items:center;font:700 11.5px Archivo,sans-serif;box-shadow:0 1px 4px #0005}
+.pin.on{transform:scale(1.35);background:#111}
+.poi{width:18px;height:18px;border-radius:5px;background:var(--poi);color:#fff;border:1.5px solid #fff;display:grid;place-items:center;font:700 10px Inter,sans-serif;box-shadow:0 1px 3px #0004}
+.lbl{font:600 11px Inter,sans-serif;color:light-dark(#4a535c,#aeb6be);white-space:nowrap;text-shadow:0 0 3px var(--land),0 0 3px var(--land),0 0 3px var(--land);pointer-events:none}
+.lb{pointer-events:none;text-align:center;white-space:nowrap;transform:translate(-50%,-50%);text-shadow:0 0 4px var(--land),0 0 4px var(--land),0 0 4px var(--land)}
+.lb b{display:block;font:800 12.5px Archivo,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:light-dark(#6d737a,#8a929a)}
+.lb span{display:block;font:700 12px Inter,sans-serif;color:var(--dirt)}
+.lviz{font:700 13px Archivo,sans-serif;color:light-dark(#9a9ea3,#5d646b);letter-spacing:.14em;text-transform:uppercase;pointer-events:none;white-space:nowrap;transform:translate(-50%,-50%)}
+.lagua{font:italic 600 12px Inter,sans-serif;color:light-dark(#2f6b8f,#7fb3d1);pointer-events:none;white-space:nowrap;transform:translate(-50%,-50%)}
+.legend{background:var(--bg);color:var(--ink);padding:10px 12px;border-radius:10px;box-shadow:0 1px 6px #0003;font-size:12.5px;line-height:1.9}
+.legend b{display:inline-block;width:26px;height:5px;border-radius:3px;background:var(--dirt);vertical-align:middle;margin-right:8px}
+.legend b.e{background:repeating-linear-gradient(90deg,var(--dirt) 0 6px,transparent 6px 10px)}
+.legend b.z{height:12px;background:var(--dirt2);border:1.5px dashed var(--mute)}
+.legend b.p{width:14px;height:14px;border-radius:4px;background:var(--poi);margin:0 12px 0 6px}
+.lbtn{background:var(--bg);color:var(--ink);border:0;border-radius:10px;box-shadow:0 1px 6px #0003;min-height:40px;padding:0 14px;font-weight:600}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--bg);color:var(--ink)}
+.leaflet-popup-content{margin:12px 14px;font-size:13px;line-height:1.5}
+.leaflet-popup-content b{font-size:14px}
+.leaflet-tooltip{font:600 12.5px Inter,sans-serif}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:2000}
+#erro{display:none;padding:24px;max-width:640px}
+@media(max-width:900px){body{overflow:auto;height:auto}main{grid-template-columns:1fr}#map{height:62vh}aside{border-left:0}.scrollbox{overflow:visible}.kpis{margin-left:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{
+ @page{size:A4 landscape;margin:8mm}
+ body{height:auto;overflow:visible;font-size:11px}
+ nav,.tools,.leaflet-control-zoom,.lbtn,.acts{display:none!important}
+ main{display:block}#map{height:125mm;break-after:page;border:1px solid #ccc}
+ aside{border:0}.scrollbox{overflow:visible}#list{columns:2;column-gap:10mm}#list li{break-inside:avoid;padding:6px 4px}
+ .bar{display:none}
+}
+</style>
+</head>
+<body>
+<header>
+ <div>
+  <h1 id="ttl">Ruas sem pavimentação · Navegantes</h1>
+  <div class="sub" id="sub">Carregando mapa…</div>
+ </div>
+ <div class="kpis">
+  <div class="kpi"><span class="num" id="kn">–</span><small>trechos</small></div>
+  <div class="kpi"><span class="num acc" id="km">–</span><small>sem asfalto</small></div>
+  <div class="kpi" id="kbw"><span class="num" id="kb">–</span><small>bairros levantados</small></div>
+ </div>
+</header>
+<nav id="tabs" aria-label="Bairro"></nav>
+<div id="erro"></div>
+<main>
+ <div id="map" role="region" aria-label="Mapa de Navegantes"></div>
+ <aside>
+  <div class="tools">
+   <input id="q" type="search" placeholder="Buscar rua…" aria-label="Buscar rua">
+   <select id="ord" aria-label="Ordenar"><option value="id">Ordem da planilha</option><option value="ext">Maior extensão</option><option value="nome">Nome A–Z</option></select>
+   <button id="bcsv" type="button">Copiar tabela</button>
+   <button id="bgeo" type="button">GeoJSON</button>
+   <button id="bprint" type="button">Imprimir</button>
+  </div>
+  <div class="scrollbox">
+   <div id="resumo"></div>
+   <ul id="list"></ul>
+  </div>
+  <div class="foot" id="foot"></div>
+ </aside>
+</main>
+<div id="toast" role="status"></div>
+
+<!-- Configuração: para ler os trechos de um sistema, informe a URL da API (mesmo formato de dados/trechos.js). -->
+<script>window.CONFIG = { api: null };</script>
+<script src="dados/base.js"></script>
+<script src="dados/trechos.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Number(n).toLocaleString('pt-BR');
+const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const probe=document.body.appendChild(document.createElement('i'));
+const css=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};
+const LABEL={aproximado:'Traçado aproximado',estimado:'Traçado estimado',sem_local:'Sem localização no mapa'};
+
+function falha(m){$('#erro').style.display='block';$('#erro').innerHTML=m;$('main').style.display='none';$('#sub').textContent=''}
+if(!window.L){falha('<h2>Sem conexão com a internet</h2><p>O mapa precisa de internet para carregar a biblioteca de mapas (Leaflet). Conecte-se e recarregue a página.</p>');throw 0}
+if(!window.BASE){falha('<h2>Mapa-base não encontrado</h2><p>Falta o arquivo <code>dados/base.js</code>. Rode <code>atualizar.bat</code> na pasta do projeto.</p>');throw 0}
+
+async function carregarDados(){
+ if(window.CONFIG.api){
+  try{const r=await fetch(window.CONFIG.api);if(r.ok) return await r.json()}catch(e){console.warn('API indisponível, usando arquivo local',e)}
+ }
+ return window.TRECHOS||{bairros:{}};
+}
+
+carregarDados().then(iniciar);
+
+function iniciar(DADOS){
+const BB=BASE.bairros, BK=Object.keys(BB).sort((a,b)=>BB[a].nome.localeCompare(BB[b].nome,'pt'));
+const D=DADOS.bairros||{};
+const ALL=[];
+for(const k in D) for(const t of D[k].trechos) ALL.push({...t,b:k,key:k+'-'+t.id,bn:D[k].nome});
+const soma=a=>a.reduce((s,t)=>s+(t.ext||0),0);
+const porB=Object.fromEntries(BK.map(k=>[k,ALL.filter(t=>t.b===k)]));
+const maxExt=Math.max(1,...ALL.map(t=>t.ext));
+const maxB=Math.max(1,...BK.map(k=>soma(porB[k])));
+
+// ---------- mapa ----------
+const map=L.map('map',{preferCanvas:true,zoomSnap:.25,minZoom:11});
+map.attributionControl.setPrefix('').addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>');
+map.setMaxBounds(L.latLngBounds(BASE.caixa).pad(.2));
+const R=L.canvas({padding:.5,tolerance:4});
+map.createPane('trechos').style.zIndex=450;
+map.createPane('rotulos').style.zIndex=460;
+const RT=L.canvas({padding:.5,pane:'trechos',tolerance:6});
+let base;
+function drawBase(){
+ const c={w:css('--water'),rd:css('--road'),re:css('--roadedge'),mj:css('--major'),land:css('--land'),out:css('--out'),m:css('--mute'),d2:css('--dirt2')};
+ const g=L.layerGroup();
+ const o=(col,wt,x)=>({renderer:R,color:col,weight:wt,interactive:false,lineCap:'round',lineJoin:'round',...x});
+ L.polygon(BASE.limite,{renderer:R,stroke:false,fillColor:c.land,fillOpacity:1,interactive:false}).addTo(g);
+ L.polygon(BASE.agua,{renderer:R,stroke:false,fillColor:c.w,fillOpacity:1,interactive:false}).addTo(g);
+ L.polyline(BASE.riachos,o(c.w,2)).addTo(g);
+ if(BASE.pista.length) L.polyline(BASE.pista,o(c.re,20,{lineCap:'butt'})).addTo(g);
+ L.polyline(BASE.vias[4],o(c.re,2.2)).addTo(g);
+ L.polyline(BASE.vias[3],o(c.re,6)).addTo(g);
+ L.polyline(BASE.vias[2],o(c.re,8.5)).addTo(g);
+ L.polyline(BASE.vias[1],o(c.re,10.5)).addTo(g);
+ L.polyline(BASE.vias[4],o(c.rd,1.1)).addTo(g);
+ L.polyline(BASE.vias[3],o(c.rd,4)).addTo(g);
+ L.polyline(BASE.vias[2],o(c.mj,6)).addTo(g);
+ L.polyline(BASE.vias[1],o(c.mj,8)).addTo(g);
+ L.polygon(BASE.mascara,{renderer:R,stroke:false,fillColor:c.out,fillOpacity:.72,interactive:false}).addTo(g);
+ L.polyline(BASE.limite.map(p=>p[0]),o(c.m,2,{opacity:.8})).addTo(g);
+ return g;
+}
+base=drawBase().addTo(map);
+const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Imagem © Esri'});
+let isSat=false;
+
+// bairros: contorno + área clicável
+const bLayer=L.layerGroup().addTo(map);
+const bPoly={};
+for(const k of BK){
+ const n=porB[k].length;
+ const p=L.polygon(BB[k].poly,{renderer:R,color:css('--mute'),weight:1.4,dashArray:'3 5',opacity:.9,fill:true,fillColor:n?css('--dirt'):'#000',fillOpacity:n?.06:0});
+ p.on('click',()=>{if(cur!==k) location.hash=k});
+ p.on('mouseover',()=>{if(cur==='navegantes')p.setStyle({fillOpacity:n?.16:.05})}).on('mouseout',()=>p.setStyle({fillOpacity:n?.06:0}));
+ p.bindTooltip(()=>`${esc(BB[k].nome)}<br>${n?`${n} trechos · ${fmt(soma(porB[k]))} m`:'sem planilha'}`,{sticky:true});
+ p.addTo(bLayer);bPoly[k]=p;
+}
+
+// rótulos
+const fixed=L.layerGroup().addTo(map);
+const bLabels=L.layerGroup().addTo(map);
+for(const [n,a,o] of BASE.vizinhos) L.marker([a,o],{interactive:false,keyboard:false,icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="lviz">${esc(n)}</div>`})}).addTo(fixed);
+[['Oceano Atlântico',-26.86,-48.612],['Rio Itajaí-Açu',-26.9035,-48.668]].forEach(([n,a,o])=>L.marker([a,o],{interactive:false,keyboard:false,icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="lagua">${esc(n)}</div>`})}).addTo(fixed));
+function drawBLabels(){
+ bLabels.clearLayers();
+ if(map.getZoom()>=15.5) return;
+ const usados=[];
+ const ordem=[...BK].sort((a,b)=>porB[b].length-porB[a].length||(k=>k==cur?-1:0)(a));
+ for(const k of ordem){
+  const n=porB[k].length;
+  const p=map.latLngToContainerPoint(BB[k].centro),w=BB[k].nome.length*9.5,h=n?34:18;
+  if(k!==cur&&usados.some(u=>Math.abs(u.x-p.x)<(u.w+w)/2+6&&Math.abs(u.y-p.y)<(u.h+h)/2+2)) continue;
+  usados.push({x:p.x,y:p.y,w,h});
+  L.marker(BB[k].centro,{interactive:false,keyboard:false,pane:'rotulos',icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="lb"><b>${esc(BB[k].nome)}</b>${n&&map.getZoom()>=12.5?`<span>${fmt(soma(porB[k]))} m</span>`:''}</div>`})}).addTo(bLabels);
+ }
+}
+const ruas=L.layerGroup().addTo(map);
+const ABR=n=>n.replace(/^Rua /,'R. ').replace(/^Avenida /,'Av. ').replace(/^Servidão /,'Serv. ').replace(/^Travessa /,'Tv. ').replace(/ Vereador /,' Ver. ').replace(/^Rodovia /,'Rod. ').replace(/^Estrada /,'Estr. ');
+const RUAS=BASE.rotulos.map(([n,a,b,len])=>({n:ABR(n),a,b,len,ll:L.latLng((a[0]+b[0])/2,(a[1]+b[1])/2)})).sort((x,y)=>y.len-x.len);
+function drawRuas(){
+ ruas.clearLayers();
+ if(map.getZoom()<16||isSat) return;
+ const bb=map.getBounds().pad(-.03);const used=[];let c=0;
+ for(const s of RUAS){
+  if(!bb.contains(s.ll)) continue;
+  const pm=map.latLngToContainerPoint(s.ll);
+  if(used.some(u=>Math.abs(u.x-pm.x)<110&&Math.abs(u.y-pm.y)<26)) continue; used.push(pm);
+  const pa=map.latLngToContainerPoint(s.a),pb=map.latLngToContainerPoint(s.b);
+  let ang=Math.atan2(pb.y-pa.y,pb.x-pa.x)*180/Math.PI; if(ang>90)ang-=180; if(ang<-90)ang+=180;
+  L.marker(s.ll,{interactive:false,keyboard:false,icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="lbl" style="transform:translate(-50%,-50%) rotate(${ang.toFixed(1)}deg)">${esc(s.n)}</div>`})}).addTo(ruas);
+  if(++c>180) break;
+ }
+}
+// pontos de referência
+const TIPOS={H:'Hospital',P:'Prefeitura',B:'Biblioteca',E:'Escola',S:'Unidade de saúde',C:'Bombeiros',D:'Polícia',A:'Aeroporto',F:'Ferry boat'};
+const pois=L.layerGroup();
+for(const [n,t,a,o] of BASE.pontos) L.marker([a,o],{keyboard:false,icon:L.divIcon({className:'',html:`<div class="poi" title="${esc(TIPOS[t])}">${t}</div>`,iconSize:[18,18]})}).bindTooltip(`${esc(n)}<br><small>${esc(TIPOS[t])}</small>`,{direction:'top',offset:[0,-8]}).addTo(pois);
+function zoomStuff(){
+ const z=map.getZoom();
+ if(z>=14.5) pois.addTo(map); else pois.remove();
+ for(const o of Object.values(T)){if(z>=14) o.pin.addTo(o.group); else o.group.removeLayer(o.pin);
+  const w=z<13?3.5:z<15?5:6.5; o.line.setStyle({weight:w}); o.halo.setStyle({weight:w+4.5})}
+ drawBLabels();drawRuas();
+}
+
+// trechos
+const T={};
+const gm=t=>{const a=t.coords[0],b=t.coords.at(-1),m=t.coords[Math.floor(t.coords.length/2)];return{
+ rota:`https://www.google.com/maps/dir/?api=1&origin=${a[0]},${a[1]}&destination=${b[0]},${b[1]}&travelmode=walking`,
+ sv:`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${m[0]},${m[1]}`}};
+const trechos=L.layerGroup().addTo(map);
+for(const t of ALL){
+ if(!t.coords.length) continue;
+ const est=t.tracado==='aproximado'||t.tracado==='estimado';
+ const halo=L.polyline(t.coords,{renderer:RT,color:'#fff',weight:11,opacity:.95,lineCap:'round',interactive:false});
+ const line=L.polyline(t.coords,{renderer:RT,color:'#c4541b',weight:6,lineCap:'round',dashArray:est?'8 7':null});
+ const mid=t.coords[Math.floor(t.coords.length/2)];
+ const pin=L.marker(mid,{icon:L.divIcon({className:'',html:`<div class="pin">${t.id}</div>`,iconSize:[24,24]}),title:t.nome,keyboard:false,pane:'rotulos'});
+ const g=gm(t);
+ const pop=`<b>${t.id} · ${esc(t.nome)}</b><br>${esc(t.bn)} · ${esc(t.de)} → ${esc(t.ate)}<br><b>${fmt(t.ext)} m</b>${LABEL[t.tracado]?` · ${LABEL[t.tracado].toLowerCase()}`:''}<br><a href="${g.rota}" target="_blank" rel="noopener">Abrir no Google Maps</a> · <a href="${g.sv}" target="_blank" rel="noopener">Street View</a>`;
+ [line,pin].forEach(l=>l.on('click',e=>{L.DomEvent.stopPropagation(e);select(t.key,false)}).bindPopup(pop));
+ line.on('mouseover',()=>map.getContainer().style.cursor='pointer').on('mouseout',()=>map.getContainer().style.cursor='');
+ T[t.key]={t,group:L.layerGroup([halo,line,pin]),line,halo,pin};
+}
+
+// controles
+const leg=L.control({position:'bottomleft'});
+leg.onAdd=()=>{const d=L.DomUtil.create('div','legend');d.innerHTML='<div><b></b>Trecho sem pavimentação</div><div><b class="e"></b>Traçado aproximado</div><div><b class="z"></b>Bairro com levantamento</div><div><b class="p"></b>Referências (zoom)</div>';return d};
+leg.addTo(map);
+const lay=L.control({position:'topright'});
+lay.onAdd=()=>{const b=L.DomUtil.create('button','lbtn');b.type='button';b.id='bsat';b.textContent='Ver satélite';
+ L.DomEvent.disableClickPropagation(b);
+ b.onclick=()=>{isSat=!isSat;if(isSat){map.removeLayer(base);sat.addTo(map);sat.bringToBack()}else{map.removeLayer(sat);base.addTo(map)}b.textContent=isSat?'Ver mapa':'Ver satélite';drawRuas()};return b};
+lay.addTo(map);
+L.control.scale({imperial:false,position:'bottomright'}).addTo(map);
+map.on('zoomend',zoomStuff);map.on('moveend',drawRuas);
+
+// ---------- painel ----------
+let cur='navegantes',sel=null;
+const vis=()=>cur==='navegantes'?ALL:porB[cur]||[];
+function render(){
+ const q=norm($('#q').value.trim());
+ let rows=vis().filter(t=>!q||norm(t.nome+' '+t.via+' '+t.de+' '+t.ate).includes(q));
+ const o=$('#ord').value;
+ rows.sort(o==='ext'?(a,b)=>b.ext-a.ext:o==='nome'?(a,b)=>a.nome.localeCompare(b.nome,'pt'):(a,b)=>D[a.b].nome.localeCompare(D[b.b].nome,'pt')||a.id-b.id);
+ let html='',grp=null;
+ for(const t of rows){
+  if(cur==='navegantes'&&o==='id'&&grp!==t.b){grp=t.b;html+=`<li class="grp">${esc(t.bn)}</li>`}
+  const g=t.coords.length?gm(t):null;
+  html+=`<li data-k="${esc(t.key)}" class="${t.key===sel?'on':''}" tabindex="0">
+   <span class="badge ${t.coords.length?'':'g'}">${t.id}</span>
+   <div class="nm">${esc(t.nome)}${cur==='navegantes'&&o!=='id'?`<small>${esc(t.bn)}</small>`:''}</div>
+   <div class="ext">${fmt(t.ext)} m</div>
+   <div class="lim">${esc(t.de)} → ${esc(t.ate)}</div>
+   <div class="bar"><i style="width:${(t.ext/maxExt*100).toFixed(1)}%"></i></div>
+   ${t.nota?`<div class="note">${esc(t.nota)}</div>`:''}
+   ${g?`<div class="acts"><a href="${g.rota}" target="_blank" rel="noopener">Google Maps</a><a href="${g.sv}" target="_blank" rel="noopener">Street View</a></div>`:''}
+  </li>`;
+ }
+ if(!rows.length) html=cur!=='navegantes'&&!D[cur]
+  ?`<li class="msg">Ainda não há planilha para <b>${esc(BB[cur].nome)}</b>.<br>Coloque o arquivo na pasta <code>planilhas</code> do projeto e rode <code>atualizar.bat</code>.</li>`
+  :'<li class="msg">Nenhuma rua encontrada.</li>';
+ $('#list').innerHTML=html;
+}
+function renderResumo(){
+ if(cur!=='navegantes'){$('#resumo').style.display='none';return}
+ $('#resumo').style.display='';
+ const ks=[...BK].sort((a,b)=>soma(porB[b])-soma(porB[a])||BB[a].nome.localeCompare(BB[b].nome,'pt'));
+ $('#resumo').innerHTML='<h2>Extensão sem asfalto por bairro</h2>'+ks.map(k=>{const s=soma(porB[k]),n=porB[k].length;
+  return `<div class="rb ${n?'':'vazio'}" data-b="${k}" tabindex="0" role="link"><span>${esc(BB[k].nome)}</span><span class="t">${n?`<i style="width:${(s/maxB*100).toFixed(1)}%"></i>`:''}</span><b>${n?fmt(s)+' m':'sem planilha'}</b></div>`}).join('');
+}
+$('#resumo').addEventListener('click',e=>{const r=e.target.closest('[data-b]');if(r)location.hash=r.dataset.b});
+$('#resumo').addEventListener('keydown',e=>{const r=e.target.closest('[data-b]');if(r&&e.key==='Enter')location.hash=r.dataset.b});
+$('#list').addEventListener('click',e=>{if(e.target.closest('a'))return;const li=e.target.closest('li[data-k]');if(li)select(li.dataset.k,true)});
+$('#list').addEventListener('keydown',e=>{if(e.key==='Enter'){const li=e.target.closest('li[data-k]');if(li)select(li.dataset.k,true)}});
+$('#q').addEventListener('input',render);$('#ord').addEventListener('change',render);
+
+function select(k,fly){
+ sel=k;const o=T[k];
+ for(const x of Object.values(T)){x.line.setStyle({color:x.t.key===k?'#111':'#c4541b'});x.pin.getElement()?.firstChild?.classList.toggle('on',x.t.key===k)}
+ render();
+ document.querySelector(`#list li[data-k="${CSS.escape(k)}"]`)?.scrollIntoView({block:'nearest',behavior:'smooth'});
+ if(o&&fly){map.flyToBounds(o.line.getBounds(),{maxZoom:18.5,padding:[80,80],duration:.6});setTimeout(()=>o.line.openPopup(o.line.getCenter()),700)}
+ if(!o) toast('Este trecho não tem localização no mapa');
+}
+
+function setView(h){
+ let [b,id]=[h,null];
+ const m=h.match(/^(.+)-(\d+)$/); if(m&&(BB[m[1]])) {b=m[1];id=m[2]}
+ cur=BB[b]?b:'navegantes';sel=null;
+ const nB=Object.keys(D).length;
+ $('#tabs').innerHTML=[['navegantes','Navegantes',ALL.length]].concat(BK.map(k=>[k,BB[k].nome,porB[k].length]))
+  .map(([k,n,c])=>`<a href="#${k}" class="${c||k==='navegantes'?'':'vazio'}" ${k===cur?'aria-current="page"':''}>${esc(n)}${c&&k!=='navegantes'?`<span>${c}</span>`:''}</a>`).join('');
+ document.querySelector('nav a[aria-current]')?.scrollIntoView({inline:'nearest',block:'nearest'});
+ const v=vis();
+ $('#kn').textContent=v.length;$('#km').textContent=fmt(soma(v))+' m';
+ $('#kbw').style.display=cur==='navegantes'?'':'none';$('#kb').textContent=`${nB} de ${BK.length}`;
+ $('#ttl').textContent='Ruas sem pavimentação · '+(cur==='navegantes'?'Navegantes':BB[cur].nome);
+ const info=cur==='navegantes'?'' : D[cur]?.revisao?` · revisão ${D[cur].revisao}`:'';
+ $('#sub').textContent=cur==='navegantes'?'Navegantes/SC · clique num bairro ou trecho para ver detalhes':`Navegantes/SC${info} · ${D[cur]?'clique num trecho para ver detalhes':'sem planilha para este bairro'}`;
+ trechos.clearLayers();
+ for(const t of ALL){const o=T[t.key];if(o&&(cur==='navegantes'||t.b===cur))o.group.addTo(trechos)}
+ for(const k of BK) bPoly[k].setStyle({weight:k===cur?2.6:1.4,dashArray:k===cur?null:'3 5'});
+ const alvo=cur==='navegantes'?L.latLngBounds(Object.values(BB).flatMap(b=>b.poly.flat(2).length?b.poly.map(p=>p[0]).flat():[])):bPoly[cur].getBounds();
+ map.fitBounds(alvo,{padding:[30,30]});
+ $('#q').value='';renderResumo();render();zoomStuff();
+ $('#foot').innerHTML=`Fonte: ${Object.values(D).length?Object.values(D).map(b=>esc(b.arquivo)).join(', '):'nenhuma planilha'}${DADOS.gerado_em?` · gerado em ${esc(DADOS.gerado_em)}`:''}. Base © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Extensões conforme a planilha.`;
+ if(id&&T[b+'-'+id]) setTimeout(()=>select(b+'-'+id,true),300);
+}
+addEventListener('hashchange',()=>setView(location.hash.slice(1)));
+
+// ---------- exportações ----------
+function toast(m){const t=$('#toast');t.textContent=m;t.style.opacity=1;clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.opacity=0,2400)}
+const rowsOut=()=>vis().map(t=>({Bairro:t.bn,ID:t.id,Via:t.nome,'Início':t.de,'Fim':t.ate,'Extensão (m)':t.ext,'Lat. início':t.coords[0]?.[0]??'','Lon. início':t.coords[0]?.[1]??'','Lat. fim':t.coords.at(-1)?.[0]??'','Lon. fim':t.coords.at(-1)?.[1]??'','Traçado':LABEL[t.tracado]||'Conforme o mapa','Observação':t.nota||''}));
+$('#bcsv').onclick=async()=>{const r=rowsOut();if(!r.length)return toast('Nada para copiar');const h=Object.keys(r[0]);const tsv=[h.join('\t'),...r.map(x=>h.map(k=>String(x[k]).replace(/\s+/g,' ')).join('\t'))].join('\n');
+ try{await navigator.clipboard.writeText(tsv);toast('Tabela copiada: cole no Excel')}catch{toast('Não foi possível copiar')}};
+$('#bgeo').onclick=()=>{const fc={type:'FeatureCollection',features:vis().filter(t=>t.coords.length).map(t=>({type:'Feature',properties:{bairro:t.bn,id:t.id,via:t.nome,inicio:t.de,fim:t.ate,extensao_m:t.ext,tracado:t.tracado,observacao:t.nota||''},geometry:{type:'LineString',coordinates:t.coords.map(([a,o])=>[o,a])}}))};
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(fc,null,1)],{type:'application/geo+json'}));a.download=`ruas-sem-pavimentacao-${cur}.geojson`;a.click();toast('GeoJSON baixado (abre no QGIS e Google Earth)')};
+$('#bprint').onclick=()=>{try{window.print()}catch{toast('Use Ctrl+P para imprimir')}};
+addEventListener('claude:export',e=>e.detail.setRows('#list',rowsOut()));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{map.removeLayer(base);base=drawBase();if(!isSat){base.addTo(map);}});
+
+setView(location.hash.slice(1)||'navegantes');
+}
+}
+</script>
+</body>
+</html>

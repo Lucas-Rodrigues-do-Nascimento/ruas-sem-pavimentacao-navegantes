@@ -1,0 +1,146 @@
+{
+ "_leia-me": "Correções manuais de traçado. Chave: bairro|via|ref A|ref B (sem acentos). Veja o README.",
+ "centro|karl marschofer|inicio|ao fim": {
+  "coords": [
+   [
+    -26.891835,
+    -48.648784
+   ],
+   [
+    -26.891559,
+    -48.648763
+   ],
+   [
+    -26.891134,
+    -48.648728
+   ],
+   [
+    -26.890575,
+    -48.648686
+   ],
+   [
+    -26.890172,
+    -48.648654
+   ]
+  ],
+  "tracado": "ajuste",
+  "nota": "Rua não está no OpenStreetMap: traçado conferido na revisão anterior do mapa."
+ },
+ "centro|manoel jose couto|inicio|ao fim": {
+  "coords": [
+   [
+    -26.900353,
+    -48.647178
+   ],
+   [
+    -26.900819,
+    -48.64725
+   ]
+  ],
+  "tracado": "ajuste"
+ },
+ "gravata|valdir luz|esquina com a rua carlos de paula seara|esquina com a rua helmuth baungarten": {
+  "coords": [
+   [
+    -26.828806,
+    -48.642532
+   ],
+   [
+    -26.82933,
+    -48.642641
+   ]
+  ],
+  "tracado": "estimado",
+  "nota": "Este pedaço da rua não está no OpenStreetMap: traçado estimado, prolongando a rua a partir da R. Helmuth Baungarten."
+ },
+ "gravata|antonio amandio couto|esquina com a avenida joaquim couto|esquina com a rua carlos boos": {
+  "coords": [
+   [
+    -26.834961,
+    -48.63922
+   ],
+   [
+    -26.834352,
+    -48.639111
+   ]
+  ],
+  "tracado": "estimado",
+  "nota": "Rua incompleta no OpenStreetMap: traçado estimado em linha reta."
+ },
+ "gravata|antonio amandio couto|esquina com a rua andre schumacher|ate o final": {
+  "coords": [
+   [
+    -26.833862,
+    -48.639023
+   ],
+   [
+    -26.832031,
+    -48.638694
+   ]
+  ],
+  "tracado": "estimado",
+  "nota": "Rua incompleta no OpenStreetMap: traçado estimado em linha reta."
+ },
+ "gravata|uruguai|no 607|esquina com a rua carlos de oliveira": {
+  "coords": [
+   [
+    -26.823058,
+    -48.626953
+   ],
+   [
+    -26.823007,
+    -48.62727
+   ]
+  ],
+  "tracado": "ajuste"
+ },
+ "gravata|victor konder|esquina com a rua canada|ate o final": {
+  "coords": [
+   [
+    -26.824941,
+    -48.626251
+   ],
+   [
+    -26.825155,
+    -48.626292
+   ],
+   [
+    -26.825521,
+    -48.626362
+   ],
+   [
+    -26.825924,
+    -48.62644
+   ],
+   [
+    -26.825972,
+    -48.626449
+   ],
+   [
+    -26.82615,
+    -48.626483
+   ],
+   [
+    -26.82637,
+    -48.626525
+   ],
+   [
+    -26.826599,
+    -48.626569
+   ],
+   [
+    -26.827044,
+    -48.626655
+   ],
+   [
+    -26.827525,
+    -48.626747
+   ],
+   [
+    -26.827687,
+    -48.626778
+   ]
+  ],
+  "tracado": "ajuste"
+ }
+}
