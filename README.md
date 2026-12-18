@@ -24,8 +24,8 @@ Referências aceitas nas colunas "Nº ref. A" e "Nº ref. B":
 
 | Texto | Significado |
 |---|---|
-| `Início`, `ao Fim`, `Até o final` | pontas da rua |
-| `Esquina com Rua X` | cruzamento com a Rua X |
+| `Início`, `Do início`, `ao Fim`, `Até o final` | pontas da rua |
+| `Esquina com Rua X` ou só `Rua X` | cruzamento com a Rua X (rodovias como `Marginal BR 470` também são reconhecidas) |
 | `nº 123` | número da casa (o mapa não tem a numeração: posição aproximada, linha tracejada) |
 | `LAT: -26.89, LON: -48.64` | coordenada exata (a mais precisa) |
 

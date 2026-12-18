@@ -108,6 +108,11 @@ def encaixar(G, pt):
 
 def esquinas(G, ws, transversal, zona):
     nome, cw = achar_rua(transversal, zona, 500)
+    rod = re.search(r'\b(br|sc)\s*-?\s*(\d{3})', sem_acento(transversal))
+    if rod:   # rodovia: inclui as vias com esse número no nome ou no código (ref)
+        alvo = f'{rod.group(1)}-{rod.group(2)}'.upper(); z = zona.buffer(500)
+        extra = [w for w in vias if VEICULAR(w) and w['ls'].intersects(z) and (alvo in w['tags'].get('ref', '').upper().replace(' ', '-') or alvo in w['nome'].upper().replace(' ', '-'))]
+        cw = list({id(w): w for w in cw + extra}.values()); nome = nome or alvo
     if not cw: return None, []
     cl = unary_union([w['ls'] for w in cw])
     nos = [n for n in G.nodes if cl.distance(Point(n)) < 0.5]
@@ -136,12 +141,13 @@ def ler_ref(r):
     s = str(r or '').strip(); t = sem_acento(s)
     m = re.search(r'lat[^\d-]*(-?\d+[.,]\d+)[^\d-]+lon[^\d-]*(-?\d+[.,]\d+)', t)
     if m: return ('pt', float(m.group(1).replace(',', '.')), float(m.group(2).replace(',', '.')))
-    if re.match(r'^(inicio|comeco)', t): return ('ini',)
+    if re.match(r'^(d[oe]\s+)?(inicio|comeco)', t): return ('ini',)
     if re.search(r'\b(fim|final)\b', t): return ('fim',)
     m = re.search(r'(?:esquina|esq\.?|cruzamento)\s*(?:com)?\s*(?:a\s+)?(.+)', s, flags=re.I)
     if m: return ('x', m.group(1).strip())
     m = re.search(r'n[º°o.]?\s*(\d+)', t)
     if m: return ('n', m.group(1))
+    if re.search(r'[a-z]{3}', t): return ('x', s)   # só o nome de uma via: tratado como cruzamento
     return ('?', s)
 
 def texto_ref(ref, nome_oficial=None):
@@ -150,7 +156,7 @@ def texto_ref(ref, nome_oficial=None):
     if k == 'fim': return 'fim da rua'
     if k == 'x': return nome_oficial or ref[1]
     if k == 'n': return 'Nº ' + ref[1]
-    if k == 'pt': return 'ponto de referência'
+    if k == 'pt': return nome_oficial[0].upper() + nome_oficial[1:] if nome_oficial else 'coordenada da planilha'
     return ref[1]
 
 def _resolver(ws, zona, A, B, L, soltos_out):
@@ -159,7 +165,7 @@ def _resolver(ws, zona, A, B, L, soltos_out):
     def fixos(ref, lado):
         if ref[0] == 'pt':   # coordenada: encaixa na rua; se estiver além do fim mapeado, prolonga até ela
             n, d = encaixar(G, P(ref[1], ref[2]))
-            if d > 150: return []
+            if d > 300: return []
             if d > 6: soltos.append(P(ref[1], ref[2]))
             return [n]
         if ref[0] == 'x':
@@ -269,11 +275,21 @@ def processar():
             elif ws:
                 try: linha, tracado, nota, nomes = resolver(ws, zona, A, B, r['ext'])
                 except Exception as ex: nota = 'Erro ao traçar: ' + str(ex)[:80]
+                if (linha is None or linha.length < 1) and A[0] == 'pt' and B[0] == 'pt':
+                    linha = LineString([P(A[1], A[2]), P(B[1], B[2])]); tracado = 'estimado'
+                    nota = 'A rua está incompleta no OpenStreetMap: traçado em linha reta entre as coordenadas da planilha.'
             elif A[0] == 'pt' and B[0] == 'pt':
                 linha = LineString([P(A[1], A[2]), P(B[1], B[2])]); tracado = 'estimado'
                 nota = 'Via não está no OpenStreetMap: traçado em linha reta entre as coordenadas da planilha.'
             else:
                 nota = 'Não foi possível localizar esta via no mapa. Informe a localização (coordenadas) para incluí-la.'
+            for lado, ref in (('a', A), ('b', B)):   # coordenada junto a uma esquina: mostra o nome da transversal
+                if ref[0] == 'pt' and not nomes.get(lado):
+                    pt = Point(P(ref[1], ref[2])); proprio = {w['nome'] for w in ws}
+                    perto = [(w['ls'].distance(pt), w['nome']) for w in vias if w['nome'] and w['nome'] not in proprio and w['dentro'] and VEICULAR(w) and w['tags']['highway'] not in ('service', 'track') and w['ls'].distance(pt) < 25]
+                    if perto: nomes[lado] = 'esquina com ' + min(perto)[1]
+            if A[0] == B[0] == 'pt' and nomes.get('a') and nomes.get('a') == nomes.get('b'):
+                nomes = {}   # as duas pontas junto à mesma via: provavelmente é a própria via, sem nome no mapa
             ext_mapa = round(linha.length) if linha is not None else None
             if linha is not None and tracado == 'osm' and r['ext'] and abs(ext_mapa - r['ext']) > max(12, 0.25 * r['ext']):
                 nota = f'No mapa o trecho mede cerca de {ext_mapa} m; a planilha indica {r["ext"]} m.'
